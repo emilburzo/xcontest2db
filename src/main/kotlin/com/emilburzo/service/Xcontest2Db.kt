@@ -1,6 +1,7 @@
 package com.emilburzo.service
 
 import com.emilburzo.db.Db
+import com.emilburzo.service.http.DIRECT
 import com.emilburzo.service.http.Http
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
@@ -39,44 +40,27 @@ class Xcontest2Db(
         }
     }
 
-    private fun fetchRecentWithProxies(proxies: List<String>) {
-        for (proxy in proxies) {
-            log.info("trying proxy: $proxy")
-            try {
-                // Validate the proxy using the Romania URL first — it doesn't depend on
-                // hash-based country filtering or JWT, so it's a reliable test.
-                val romaniaHtml = http.getJsContent(FLIGHTS_RECENT_URL_ROMANIA, proxy = proxy)
-                val romaniaDoc = Jsoup.parse(romaniaHtml)
-                val romaniaFlights = mapFlights(romaniaDoc, world = false)
+    private fun fetchRecentWithProxies(proxies: List<String>) = withFirstWorkingProxy(proxies) { proxy ->
+        // Validate the proxy using the Romania URL first — it doesn't depend on
+        // hash-based country filtering or JWT, so it's a reliable test.
+        val romaniaDoc = Jsoup.parse(http.getJsContent(FLIGHTS_RECENT_URL_ROMANIA, proxy = proxy))
+        val romaniaFlights = mapFlights(romaniaDoc, world = false)
+        check(romaniaFlights.isNotEmpty()) { "0 flights for romania" }
 
-                if (romaniaFlights.isEmpty()) {
-                    log.warn("proxy $proxy returned 0 flights for romania, trying next")
-                    continue
-                }
+        log.info("proxy $proxy works — got ${romaniaFlights.size} romania flights")
 
-                log.info("proxy $proxy works — got ${romaniaFlights.size} romania flights")
+        processFlights(romaniaDoc, world = false, proxy = proxy)
 
-                processFlights(romaniaDoc, world = false, proxy = proxy)
-
-                // Also try the world URL with this proxy — it may return additional
-                // flights not in the Romania league. The country filter hash depends on
-                // xcontest's API cache and may silently fail without JWT, but the
-                // isTakeoffInRomania filter in the mapper prevents non-Romanian data.
-                try {
-                    val worldHtml = http.getJsContent(FLIGHTS_RECENT_URL_WORLD, proxy = proxy)
-                    val worldDoc = Jsoup.parse(worldHtml)
-                    processFlights(worldDoc, world = true, proxy = proxy)
-                } catch (e: Exception) {
-                    log.warn("world URL failed with proxy $proxy (continuing with romania only): ${e.message}")
-                }
-
-                return
-            } catch (e: Exception) {
-                log.warn("proxy $proxy failed: ${e.message}")
-            }
+        // Also try the world URL with this proxy — it may return additional
+        // flights not in the Romania league. The country filter hash depends on
+        // xcontest's API cache and may silently fail without JWT, but the
+        // isTakeoffInRomania filter in the mapper prevents non-Romanian data.
+        try {
+            val worldDoc = Jsoup.parse(http.getJsContent(FLIGHTS_RECENT_URL_WORLD, proxy = proxy))
+            processFlights(worldDoc, world = true, proxy = proxy)
+        } catch (e: Exception) {
+            log.warn("world URL failed with proxy $proxy (continuing with romania only): ${e.message}")
         }
-
-        log.error("all ${proxies.size} proxies failed, could not fetch recent flights")
     }
 
     fun populate() {
@@ -338,6 +322,24 @@ class Xcontest2Db(
         return this.db.persist(pilot)
     }
 
+}
+
+/**
+ * Calls [fetch] with each proxy until one doesn't throw. Only when all of them
+ * failed is it called with [DIRECT], whose failure is the caller's.
+ */
+fun withFirstWorkingProxy(proxies: List<String>, fetch: (String) -> Unit) {
+    for (proxy in proxies) {
+        log.info("trying proxy: $proxy")
+        try {
+            return fetch(proxy)
+        } catch (e: Exception) {
+            log.warn("proxy $proxy failed: ${e.message}")
+        }
+    }
+
+    log.warn("all ${proxies.size} proxies failed, trying a direct connection")
+    fetch(DIRECT)
 }
 
 private val DATE_PATTERN = Regex("\\d{4}-\\d{2}-\\d{2}")
