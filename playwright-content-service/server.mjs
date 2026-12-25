@@ -168,7 +168,10 @@ const server = http.createServer(async (req, res) => {
     };
     // Per-request proxy (from request body) takes precedence over env var proxy.
     // Per-request proxies are http://, socks4:// or socks5://host:port with no auth (e.g. free proxies).
-    if (proxy) {
+    // "direct" uses no proxy at all, not even the env var one.
+    if (proxy === 'direct') {
+      // nothing to set
+    } else if (proxy) {
       launchOptions.proxy = { server: proxy };
     } else if (PROXY_SERVER) {
       const sessionUsername = proxyUsernameWithSession(PROXY_USERNAME);

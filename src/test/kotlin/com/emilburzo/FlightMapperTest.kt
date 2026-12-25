@@ -2,6 +2,7 @@ package com.emilburzo
 
 import com.emilburzo.db.toLocalDateTime
 import com.emilburzo.service.extractAvailableDatesFromDoc
+import com.emilburzo.service.http.DIRECT
 import com.emilburzo.service.http.FREE_PROXY_LIST_URL
 import com.emilburzo.service.http.parseFreeProxyList
 import com.emilburzo.service.isTakeoffInRomania
@@ -10,6 +11,7 @@ import com.emilburzo.service.mapTakeoffCentroid
 import com.emilburzo.service.mapTakeoffSiteId
 import com.emilburzo.service.mapVolume
 import com.emilburzo.service.parseSitePosition
+import com.emilburzo.service.withFirstWorkingProxy
 import java.net.URI
 import org.jsoup.Jsoup
 import org.junit.Test
@@ -437,6 +439,40 @@ class FreeProxyListTest {
 
     private companion object {
         val PROXY_URL = Regex("(http|socks4|socks5)://[^:]+:\\d+")
+    }
+}
+
+class ProxyFallbackTest {
+
+    private val tried = mutableListOf<String>()
+
+    private fun run(working: Set<String>) = withFirstWorkingProxy(listOf("http://a:1", "socks5://b:2")) {
+        tried += it
+        check(it in working) { "$it doesn't work" }
+    }
+
+    @Test
+    fun testStopsAtFirstWorkingProxy() {
+        run(working = setOf("http://a:1", "socks5://b:2", DIRECT))
+        assertEquals(listOf("http://a:1"), tried)
+    }
+
+    @Test
+    fun testNotDirectWhileAProxyWorks() {
+        run(working = setOf("socks5://b:2", DIRECT))
+        assertEquals(listOf("http://a:1", "socks5://b:2"), tried)
+    }
+
+    @Test
+    fun testDirectAfterAllProxiesFailed() {
+        run(working = setOf(DIRECT))
+        assertEquals(listOf("http://a:1", "socks5://b:2", DIRECT), tried)
+    }
+
+    @Test
+    fun testFailsWhenDirectFailsToo() {
+        assertFailsWith<IllegalStateException> { run(working = emptySet()) }
+        assertEquals(DIRECT, tried.last())
     }
 }
 
