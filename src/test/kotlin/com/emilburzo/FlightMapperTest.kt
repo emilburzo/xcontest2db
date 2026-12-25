@@ -18,7 +18,6 @@ import java.util.*
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertFalse
 import kotlin.test.assertNull
 
 class FlightMapperTest {
@@ -395,20 +394,20 @@ class FlightMapperTest {
 class FreeProxyListTest {
 
     /**
-     * IP and port share a column, and SOCKS4 proxies are listed alongside the
-     * HTTP ones, claiming https support as well.
+     * IP and port share a column, HTTP and HTTPS are both HTTP proxies.
      */
     @Test
     fun testParseFreeProxyList() {
         val proxies = parseFreeProxyList(getResourceAsText("/free_proxy_list/free_proxy_list.html"))
 
-        // of 300 rows: 62 HTTP with https, 222 HTTP without, 16 SOCKS4
-        assertEquals(62, proxies.size)
-        assertContains(proxies, "http://18.188.168.99:8741")
-        assertFalse("http://103.70.122.147:8080" in proxies) // no https
-        assertFalse("http://185.8.21.140:1080" in proxies) // SOCKS4
+        // 300 rows: 23 HTTP, 113 HTTPS, 37 SOCKS4, 127 SOCKS5
+        assertEquals(mapOf("http" to 136, "socks4" to 37, "socks5" to 127), proxies.groupingBy { it.substringBefore("://") }.eachCount())
+        assertContains(proxies, "http://107.189.11.28:7443") // HTTP
+        assertContains(proxies, "http://103.141.180.254:80") // HTTPS
+        assertContains(proxies, "socks4://121.241.64.115:1080")
+        assertContains(proxies, "socks5://217.113.31.78:1080")
         for (proxy in proxies) {
-            assert(proxy.matches(Regex("http://[^:]+:\\d+"))) { "Proxy should match http://host:port, got: $proxy" }
+            assert(proxy.matches(PROXY_URL)) { "Proxy should match scheme://host:port, got: $proxy" }
         }
     }
 
@@ -430,11 +429,14 @@ class FreeProxyListTest {
         val html = URI(FREE_PROXY_LIST_URL).toURL().readText()
         val proxies = parseFreeProxyList(html)
 
-        assert(proxies.isNotEmpty()) { "Expected at least one HTTPS-capable proxy, got 0. HTML structure may have changed." }
+        assert(proxies.isNotEmpty()) { "Expected at least one proxy, got 0. HTML structure may have changed." }
         for (proxy in proxies) {
-            assert(proxy.startsWith("http://")) { "Proxy should start with http://, got: $proxy" }
-            assert(proxy.matches(Regex("http://[^:]+:\\d+"))) { "Proxy should match http://host:port, got: $proxy" }
+            assert(proxy.matches(PROXY_URL)) { "Proxy should match scheme://host:port, got: $proxy" }
         }
+    }
+
+    private companion object {
+        val PROXY_URL = Regex("(http|socks4|socks5)://[^:]+:\\d+")
     }
 }
 
