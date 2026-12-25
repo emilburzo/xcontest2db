@@ -59,8 +59,8 @@ class Http {
     }
 
     /**
-     * Fetch free proxy list from free-proxy-list.net, returning HTTPS-capable proxies
-     * as "http://host:port" strings, shuffled randomly.
+     * Fetch free proxy list from free-proxy-list.net, returning the proxies
+     * as "scheme://host:port" strings, shuffled randomly.
      */
     fun fetchFreeProxies(): List<String> {
         // network errors come out of ktor's coroutines without our frames, so say what failed
@@ -69,7 +69,7 @@ class Http {
         } catch (e: Exception) {
             throw IllegalStateException("failed to load the free proxy list", e)
         }
-        log.info("fetched ${proxies.size} HTTPS-capable free proxies")
+        log.info("fetched ${proxies.size} free proxies")
         return proxies.shuffled()
     }
 }
@@ -77,9 +77,14 @@ class Http {
 private val HOST_PORT = Regex("[\\w.-]+:\\d+")
 
 /**
+ * The scheme the browser needs for each listed protocol. HTTP and HTTPS are both
+ * HTTP proxies, and many of the HTTP ones tunnel https too.
+ */
+private val PROXY_SCHEMES = mapOf("http" to "http", "https" to "http", "socks4" to "socks4", "socks5" to "socks5")
+
+/**
  * Columns are looked up by their header so that a layout change fails loudly
- * instead of quietly yielding no proxies. SOCKS proxies are listed too, but
- * we only want HTTP ones.
+ * instead of quietly yielding no proxies.
  */
 fun parseFreeProxyList(html: String): List<String> {
     val table = Jsoup.parse(html).selectFirst(".fpl-list table")
@@ -88,15 +93,13 @@ fun parseFreeProxyList(html: String): List<String> {
     val headers = table.select("thead th").map { it.text().filterNot(Char::isWhitespace).lowercase() }
     val address = headers.indexOf("ip:port")
     val protocol = headers.indexOf("protocol")
-    val https = headers.indexOf("https")
-    check(address >= 0 && protocol >= 0 && https >= 0) { "unexpected free proxy list columns: $headers" }
+    check(address >= 0 && protocol >= 0) { "unexpected free proxy list columns: $headers" }
 
     return table.select("tbody tr").mapNotNull { row ->
         val cells = row.select("td").map { it.text().filterNot(Char::isWhitespace) }
         val hostPort = cells.getOrNull(address)?.takeIf { HOST_PORT.matches(it) }
-        val usable = cells.getOrNull(protocol).equals("http", ignoreCase = true) &&
-                cells.getOrNull(https).equals("yes", ignoreCase = true)
+        val scheme = PROXY_SCHEMES[cells.getOrNull(protocol)?.lowercase()]
 
-        if (usable && hostPort != null) "http://$hostPort" else null
+        if (scheme != null && hostPort != null) "$scheme://$hostPort" else null
     }
 }

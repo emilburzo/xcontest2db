@@ -203,15 +203,15 @@ The `POST /content` API accepts an optional `proxy` field in the JSON body (e.g.
 #### Free proxy rotation in `fetchRecent()`
 
 When `USE_FREE_PROXY=true` is set, `fetchRecent()` in `Xcontest2Db.kt`:
-1. Scrapes HTTPS-capable proxies from `free-proxy-list.net` (via `Http.fetchFreeProxies()`), failing the job if that yields none
+1. Scrapes the proxies from `free-proxy-list.net` (via `Http.fetchFreeProxies()`), failing the job if that yields none
 2. Shuffles the list randomly
-3. Tries each proxy in turn, calling the Playwright content service with `{"proxy":"http://host:port"}` in the request body
+3. Tries each proxy in turn, calling the Playwright content service with `{"proxy":"scheme://host:port"}` in the request body
 4. Validates the proxy using the **Romania URL first** (reliable — no hash-based country filter needed)
 5. If Romania returns flights, processes them, then tries the **world URL as best-effort** (world URL failure doesn't block Romania data)
 6. Stops on the first proxy that returns real flight data
 7. If all proxies fail, logs an error
 
-**The free proxy list table** (`.fpl-list table`) has the columns `IP:Port | Protocol | Code | Country | Anonymity | Https | Last Checked`, with the port in a `<span class="fpl-port">` inside the first cell. `parseFreeProxyList()` finds the columns by header name and keeps only `HTTP` rows with `Https=yes` — SOCKS4 proxies are listed too and also claim `Https=yes`. If the table or those headers are missing it throws.
+**The free proxy list table** (`.fpl-list table`) has the columns `IP:Port | Protocol | Country | Anonymity | Latency | Uptime | Score | Last Checked`, with the port in a `<span class="fpl-port">` inside the first cell. `parseFreeProxyList()` finds the columns by header name; if the table or the first two are missing it throws. The protocol gives the scheme for the browser: `HTTP` and `HTTPS` are both HTTP proxies (`http://`), `SOCKS4` and `SOCKS5` get their own. The list doesn't say which ones tunnel https, so all are tried. The mix changes from hour to hour, and the listed uptime doesn't tell which ones work.
 
 **A proxy list that can't be loaded (network error, non-2xx, unexpected structure) or has no usable proxies fails the job** with a non-zero exit — `failed to load the free proxy list` (with the cause) or `no free proxies available` — since nothing can be fetched without it. This is deliberate: in 2026-11 the table changed (it used to have separate `IP Address` / `Port` columns plus a `Google` one), the old index-based parser silently returned 0 proxies, and as the job still exited 0, nobody noticed for days. Ktor's network exceptions carry no frames of ours, hence the wrapping in `fetchFreeProxies()`. **All proxies failing still exits 0**: free proxies are unreliable, so that alone isn't treated as a failure.
 

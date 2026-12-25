@@ -167,7 +167,7 @@ const server = http.createServer(async (req, res) => {
       args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-blink-features=AutomationControlled'],
     };
     // Per-request proxy (from request body) takes precedence over env var proxy.
-    // Per-request proxies are plain http://host:port with no auth (e.g. free proxies).
+    // Per-request proxies are http://, socks4:// or socks5://host:port with no auth (e.g. free proxies).
     if (proxy) {
       launchOptions.proxy = { server: proxy };
     } else if (PROXY_SERVER) {
