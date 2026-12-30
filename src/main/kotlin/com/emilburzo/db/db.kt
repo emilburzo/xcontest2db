@@ -40,7 +40,7 @@ class Db(
         )
 
         // create tables if they don't already exist
-        transaction { SchemaUtils.create(DbFlight, DbScrapeTask) }
+        transaction { SchemaUtils.create(DbFlight, DbScrapeTask, DbWorkingProxy) }
     }
 
     fun persist(flight: Flight, pilotId: Long, takeoffId: Long?, gliderId: Long) {
@@ -143,6 +143,24 @@ class Db(
                         centroid = it[DbTakeoff.centroid]
                     )
                 }.firstOrNull()
+        }
+    }
+
+    fun findWorkingProxies(): Set<String> {
+        return transaction {
+            DbWorkingProxy.selectAll().map { it[DbWorkingProxy.url] }.toSet()
+        }
+    }
+
+    fun rememberProxy(url: String) {
+        transaction {
+            DbWorkingProxy.insertIgnore { it[DbWorkingProxy.url] = url }
+        }
+    }
+
+    fun forgetProxy(url: String) {
+        transaction {
+            DbWorkingProxy.deleteWhere { DbWorkingProxy.url eq url }
         }
     }
 

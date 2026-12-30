@@ -204,8 +204,8 @@ The `POST /content` API accepts an optional `proxy` field in the JSON body (e.g.
 
 When `USE_FREE_PROXY=true` is set, `fetchRecent()` in `Xcontest2Db.kt`:
 1. Scrapes the proxies from `free-proxy-list.net` (via `Http.fetchFreeProxies()`), failing the job if that yields none
-2. Shuffles the list randomly
-3. Tries each proxy in turn, calling the Playwright content service with `{"proxy":"scheme://host:port"}` in the request body
+2. Shuffles the list randomly, then puts the proxies that worked the last time they were tried (table `working_proxies`) in front, even those no longer on the list, as it changes with every fetch. One is remembered when it returns flights and forgotten when it fails
+3. Tries each proxy in turn, calling the Playwright content service with `{"proxy":"scheme://host:port"}` in the request body, with 25 s to load the page and 25 s for its content (`PROXY_TRY_TIMEOUT_MS`)
 4. Validates the proxy using the **Romania URL first** (reliable — no hash-based country filter needed)
 5. If Romania returns flights, processes them, then tries the **world URL as best-effort** (world URL failure doesn't block Romania data)
 6. Stops on the first proxy that returns real flight data

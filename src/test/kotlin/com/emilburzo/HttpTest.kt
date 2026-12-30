@@ -55,6 +55,13 @@ class HttpTest {
     }
 
     @Test
+    fun `passes the timeout on`() {
+        http.getJsContent("https://x.org/", proxy = "http://a:1", timeoutMs = 25_000)
+
+        assertSent("""{"url":"https://x.org/","waitFor":".XClist","gotoOptions":{"timeout":25000},"proxy":"http://a:1"}""")
+    }
+
+    @Test
     fun `reads the JSON the browser shows`() {
         answer = """<html><body><pre>{"id":1,"a":"b &amp;  c"}</pre></body></html>"""
 

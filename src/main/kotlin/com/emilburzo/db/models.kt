@@ -44,6 +44,13 @@ object DbFlight : Table(name = "flights") {
     override val primaryKey = PrimaryKey(id)
 }
 
+/** The free proxies that worked the last time they were tried. */
+object DbWorkingProxy : Table(name = "working_proxies") {
+    val url = varchar(name = "url", length = 100)
+
+    override val primaryKey = PrimaryKey(url)
+}
+
 object DbScrapeTask : LongIdTable(name = "scrape_tasks") {
     val url = varchar(name = "url", length = 512)
     val date = varchar(name = "date", length = 10).default("")
