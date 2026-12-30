@@ -13,7 +13,7 @@ import org.slf4j.LoggerFactory
 
 private val log = LoggerFactory.getLogger(Http::class.java)
 
-class Http {
+class Http(private val browserlessUrl: String = BROWSERLESS_URL) {
 
     private val client = HttpClient(CIO) {
         engine { requestTimeout = 120 * 1000 }
@@ -25,7 +25,7 @@ class Http {
      */
     fun getJsContent(url: String, waitFor: String = ".XClist", proxy: String? = null): String {
         return runBlocking {
-            val response = client.post(BROWSERLESS_URL) {
+            val response = client.post(browserlessUrl) {
                 contentType(ContentType.Application.Json)
                 setBody(BrowserlessContent(url, waitFor = waitFor, proxy = proxy))
             }
