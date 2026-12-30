@@ -45,10 +45,10 @@ class Xcontest2Db(
         val romaniaDoc = try {
             fetchRomania(proxy)
         } catch (e: Exception) {
-            db.forgetProxy(proxy)
+            db.proxyFailed(proxy)
             throw e
         }
-        if (proxy != DIRECT) db.rememberProxy(proxy)
+        if (proxy != DIRECT) db.proxyWorked(proxy)
 
         processFlights(romaniaDoc, world = false, proxy = proxy)
 
@@ -66,9 +66,9 @@ class Xcontest2Db(
 
     /** The list changes with every fetch, and those no longer on it often still work. */
     private fun rememberedFirst(proxies: List<String>): List<String> {
-        val remembered = db.findWorkingProxies()
-        log.info("remembered ${remembered.size} working proxies")
-        return remembered.shuffled() + (proxies - remembered)
+        val failures = db.findWorkingProxies()
+        log.info("remembered ${failures.size} proxies, ${failures.count { it.value == 0 }} worked the last time")
+        return failures.keys.shuffled().sortedBy { failures[it] } + (proxies - failures.keys)
     }
 
     /**
