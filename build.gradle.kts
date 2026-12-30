@@ -15,7 +15,7 @@ kotlin {
     jvmToolchain(21)
 }
 
-val kotlin_exposed_version = "0.56.0"
+val kotlin_exposed_version = "1.6.2"
 val ktor_version = "3.0.1"
 dependencies {
     testImplementation(kotlin("test-junit"))
