@@ -68,7 +68,7 @@ The app follows a three-layer pipeline: **HTTP fetch → HTML parse/map → DB p
 2. Builds a multi-arch Docker image (`linux/amd64`, `linux/arm64`) via Buildx
 3. Pushes to DockerHub as `emilburzo/xcontest2db` with tags: `latest`, run number, and short SHA
 
-**Docker image:** `eclipse-temurin:21-jre-alpine` base, runs the fat JAR (`./gradlew shadowJar`).
+**Docker image:** `eclipse-temurin` JRE 25 on Alpine, runs the fat JAR (`./gradlew shadowJar`).
 
 **Deployment:** Runs as a Kubernetes CronJob. DockerHub credentials are stored as GitHub Actions secrets (`DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`).
 

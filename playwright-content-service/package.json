@@ -2,6 +2,6 @@
   "name": "playwright-content-service",
   "type": "module",
   "dependencies": {
-    "playwright": "^1.52.0"
+    "playwright": "1.66.1"
   }
 }
