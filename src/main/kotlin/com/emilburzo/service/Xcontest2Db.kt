@@ -3,6 +3,7 @@ package com.emilburzo.service
 import com.emilburzo.db.Db
 import com.emilburzo.service.http.DIRECT
 import com.emilburzo.service.http.Http
+import com.emilburzo.service.http.PROXY_TRY_TIMEOUT_MS
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import org.slf4j.LoggerFactory
@@ -40,14 +41,14 @@ class Xcontest2Db(
         }
     }
 
-    private fun fetchRecentWithProxies(proxies: List<String>) = withFirstWorkingProxy(proxies) { proxy ->
-        // Validate the proxy using the Romania URL first — it doesn't depend on
-        // hash-based country filtering or JWT, so it's a reliable test.
-        val romaniaDoc = Jsoup.parse(http.getJsContent(FLIGHTS_RECENT_URL_ROMANIA, proxy = proxy))
-        val romaniaFlights = mapFlights(romaniaDoc, world = false)
-        check(romaniaFlights.isNotEmpty()) { "0 flights for romania" }
-
-        log.info("proxy $proxy works — got ${romaniaFlights.size} romania flights")
+    internal fun fetchRecentWithProxies(proxies: List<String>) = withFirstWorkingProxy(rememberedFirst(proxies)) { proxy ->
+        val romaniaDoc = try {
+            fetchRomania(proxy)
+        } catch (e: Exception) {
+            db.forgetProxy(proxy)
+            throw e
+        }
+        if (proxy != DIRECT) db.rememberProxy(proxy)
 
         processFlights(romaniaDoc, world = false, proxy = proxy)
 
@@ -61,6 +62,26 @@ class Xcontest2Db(
         } catch (e: Exception) {
             log.warn("world URL failed with proxy $proxy (continuing with romania only): ${e.message}")
         }
+    }
+
+    /** The list changes with every fetch, and those no longer on it often still work. */
+    private fun rememberedFirst(proxies: List<String>): List<String> {
+        val remembered = db.findWorkingProxies()
+        log.info("remembered ${remembered.size} working proxies")
+        return remembered.shuffled() + (proxies - remembered)
+    }
+
+    /**
+     * Also the test of the proxy: the Romania URL doesn't depend on hash-based
+     * country filtering or JWT, so it's a reliable one.
+     */
+    private fun fetchRomania(proxy: String): Document {
+        val doc = Jsoup.parse(http.getJsContent(FLIGHTS_RECENT_URL_ROMANIA, proxy = proxy, timeoutMs = PROXY_TRY_TIMEOUT_MS))
+        val flights = mapFlights(doc, world = false)
+        check(flights.isNotEmpty()) { "0 flights for romania" }
+
+        log.info("proxy $proxy works — got ${flights.size} romania flights")
+        return doc
     }
 
     fun populate() {

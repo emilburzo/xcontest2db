@@ -23,11 +23,11 @@ class Http(private val browserlessUrl: String = BROWSERLESS_URL) {
     /**
      * slower, but handles javascript by using headless chrome
      */
-    fun getJsContent(url: String, waitFor: String = ".XClist", proxy: String? = null): String {
+    fun getJsContent(url: String, waitFor: String = ".XClist", proxy: String? = null, timeoutMs: Int = 60_000): String {
         return runBlocking {
             val response = client.post(browserlessUrl) {
                 contentType(ContentType.Application.Json)
-                setBody(BrowserlessContent(url, waitFor = waitFor, proxy = proxy))
+                setBody(BrowserlessContent(url, waitFor = waitFor, gotoOptions = BrowserlessGotoOptions(timeoutMs), proxy = proxy))
             }
             if (!response.status.isSuccess()) {
                 throw RuntimeException("Playwright service returned HTTP ${response.status.value} for $url: ${response.bodyAsText()}")

@@ -5,10 +5,16 @@ import com.emilburzo.service.Flight
 import com.emilburzo.service.Glider
 import com.emilburzo.service.Pilot
 import com.emilburzo.service.Takeoff
+import com.emilburzo.service.Xcontest2Db
+import com.emilburzo.service.http.DIRECT
+import com.emilburzo.service.http.Http
+import com.fasterxml.jackson.databind.ObjectMapper
+import com.sun.net.httpserver.HttpServer
 import net.postgis.jdbc.geometry.Point
 import org.junit.Assume.assumeNotNull
 import org.junit.Before
 import org.junit.Test
+import java.net.InetSocketAddress
 import java.sql.DriverManager
 import java.util.Date
 import kotlin.test.assertEquals
@@ -36,7 +42,7 @@ class DbTest {
     @Before
     fun emptyDatabase() {
         assumeNotNull(host)
-        rows("DROP TABLE IF EXISTS flights, pilots, takeoffs, gliders, scrape_tasks")
+        rows("DROP TABLE IF EXISTS flights, pilots, takeoffs, gliders, scrape_tasks, working_proxies")
     }
 
     private val takeoff = Takeoff(id = null, name = "Igniș", centroid = Point(23.673017, 47.731383).apply { srid = 4326 })
@@ -107,5 +113,46 @@ class DbTest {
 
         db.markScrapeTaskProcessed(tasks[1].id)
         assertEquals(listOf(tasks[0], tasks[2]), db.findUnprocessedScrapeTasks(excludeWorld = false))
+    }
+
+    /** One run against a stand-in for the browser service. Returns the proxies tried, in order. */
+    private fun run(proxies: List<String>, working: Set<String>): List<String> {
+        val page = javaClass.getResource("/flights_list/recent_flights_romania.html")!!.readBytes()
+        val tried = mutableListOf<String>()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
+            createContext("/") { exchange ->
+                val request = ObjectMapper().readTree(exchange.requestBody.readBytes())
+                val proxy = request["proxy"].asText()
+                val romania = "/romania/" in request["url"].asText()
+                if (romania) tried += proxy
+                val ok = romania && proxy in working
+                exchange.sendResponseHeaders(if (ok) 200 else 500, 0)
+                exchange.responseBody.use { if (ok) it.write(page) }
+            }
+            start()
+        }
+        try {
+            Xcontest2Db(db(), Http(browserlessUrl = "http://127.0.0.1:${server.address.port}/")).fetchRecentWithProxies(proxies)
+        } finally {
+            server.stop(0)
+        }
+        return tried
+    }
+
+    @Test
+    fun `tries the proxies that worked the last time first`() {
+        val (a, b, c) = listOf("http://a:1", "socks5://b:2", "http://c:3")
+
+        assertEquals(listOf(a, b), run(listOf(a, b, c), working = setOf(b)))
+        assertEquals(listOf(b), run(listOf(a, b, c), working = setOf(b)), "remembered")
+        assertEquals(listOf(b), run(listOf(a, c), working = setOf(b)), "no longer on the list")
+        assertEquals(listOf(b, a, c), run(listOf(a, b, c), working = setOf(c)))
+        assertEquals(setOf(c), db().findWorkingProxies(), "the one that failed is forgotten")
+    }
+
+    @Test
+    fun `doesn't remember the direct connection`() {
+        assertEquals(listOf("http://a:1", DIRECT), run(listOf("http://a:1"), working = setOf(DIRECT)))
+        assertEquals(emptySet(), db().findWorkingProxies())
     }
 }
