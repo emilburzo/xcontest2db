@@ -82,7 +82,7 @@ fun mapFlightId(element: Element): Long {
 }
 
 fun mapUrl(element: Element): String {
-    val a = element.selectFirst(".detail")
+    val a = element.selectFirst(".detail") ?: error("no link to the flight")
     return a.attr("href")
 }
 

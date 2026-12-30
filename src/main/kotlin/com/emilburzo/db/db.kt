@@ -5,9 +5,12 @@ import com.emilburzo.service.Glider
 import com.emilburzo.service.Pilot
 import com.emilburzo.service.ScrapeTask
 import com.emilburzo.service.Takeoff
-import org.jetbrains.exposed.dao.id.EntityID
-import org.jetbrains.exposed.sql.*
-import org.jetbrains.exposed.sql.transactions.transaction
+import org.jetbrains.exposed.v1.core.dao.id.EntityID
+import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.inList
+import org.jetbrains.exposed.v1.core.notLike
+import org.jetbrains.exposed.v1.jdbc.*
+import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.joda.time.DateTime
 import com.emilburzo.service.TIMEZONE
 import org.joda.time.DateTimeZone

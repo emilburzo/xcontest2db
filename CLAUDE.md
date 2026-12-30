@@ -15,7 +15,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ./gradlew run            # Run the application (requires DB and Browserless env vars)
 ```
 
-Test framework: JUnit (via `kotlin("test-junit")`). Single test class: `FlightMapperTest`.
+Test framework: JUnit (via `kotlin("test-junit")`). `DbTest` needs an empty PostGIS at `TEST_DB_HOST` (user and password `postgres`) and is skipped without one.
 
 ## Architecture
 

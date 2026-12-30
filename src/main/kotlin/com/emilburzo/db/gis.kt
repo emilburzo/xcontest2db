@@ -1,8 +1,8 @@
 package com.emilburzo.db
 
-import org.jetbrains.exposed.sql.Column
-import org.jetbrains.exposed.sql.ColumnType
-import org.jetbrains.exposed.sql.Table
+import org.jetbrains.exposed.v1.core.Column
+import org.jetbrains.exposed.v1.core.ColumnType
+import org.jetbrains.exposed.v1.core.Table
 import net.postgis.jdbc.PGgeography
 import net.postgis.jdbc.geometry.Point
 

@@ -11,6 +11,14 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       packages: write
+    services:
+      postgres:
+        image: postgis/postgis:16-3.7
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -h 127.0.0.1" --health-interval 2s --health-retries 30
     steps:
       - uses: actions/checkout@v7
       - name: Set SHORT_SHA
@@ -22,6 +30,8 @@ jobs:
           distribution: 'temurin'
       - name: Build with Gradle
         run: ./gradlew build --no-daemon
+        env:
+          TEST_DB_HOST: localhost
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v4
       - name: Set up Docker Buildx
