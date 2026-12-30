@@ -1,4 +1,4 @@
-FROM node:26-bookworm-slim
+FROM node:26.15.1-bookworm-slim
 WORKDIR /app
 COPY package.json ./
 RUN npm install

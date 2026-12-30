@@ -1,4 +1,4 @@
-FROM eclipse-temurin:25-jre-alpine
+FROM eclipse-temurin:25.0.5.1_2-jre-alpine
 
 RUN mkdir /app
 
