@@ -147,12 +147,33 @@ class DbTest {
         assertEquals(listOf(b), run(listOf(a, b, c), working = setOf(b)), "remembered")
         assertEquals(listOf(b), run(listOf(a, c), working = setOf(b)), "no longer on the list")
         assertEquals(listOf(b, a, c), run(listOf(a, b, c), working = setOf(c)))
-        assertEquals(setOf(c), db().findWorkingProxies(), "the one that failed is forgotten")
+        assertEquals(mapOf(b to 1, c to 0), db().findWorkingProxies())
+        assertEquals(listOf(c, b), run(listOf(a), working = setOf(b)), "the fewest failures first")
+        assertEquals(mapOf(b to 0, c to 1), db().findWorkingProxies(), "working again resets its failures")
+    }
+
+    @Test
+    fun `forgets a proxy after three failures in a row`() {
+        val (a, b) = listOf("http://a:1", "socks5://b:2")
+        run(listOf(a), working = setOf(a))
+
+        repeat(2) { run(listOf(b), working = setOf(DIRECT)) }
+        assertEquals(mapOf(a to 2), db().findWorkingProxies())
+        run(listOf(b), working = setOf(DIRECT))
+        assertEquals(emptyMap(), db().findWorkingProxies())
+    }
+
+    @Test
+    fun `keeps the proxies stored before failures were counted`() {
+        rows("CREATE TABLE working_proxies (url VARCHAR(100) PRIMARY KEY)")
+        rows("INSERT INTO working_proxies VALUES ('http://a:1')")
+
+        assertEquals(mapOf("http://a:1" to 0), db().findWorkingProxies())
     }
 
     @Test
     fun `doesn't remember the direct connection`() {
         assertEquals(listOf("http://a:1", DIRECT), run(listOf("http://a:1"), working = setOf(DIRECT)))
-        assertEquals(emptySet(), db().findWorkingProxies())
+        assertEquals(emptyMap(), db().findWorkingProxies())
     }
 }

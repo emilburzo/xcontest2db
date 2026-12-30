@@ -7,8 +7,10 @@ import com.emilburzo.service.ScrapeTask
 import com.emilburzo.service.Takeoff
 import org.jetbrains.exposed.v1.core.dao.id.EntityID
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.greaterEq
 import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.notLike
+import org.jetbrains.exposed.v1.core.plus
 import org.jetbrains.exposed.v1.jdbc.*
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.joda.time.DateTime
@@ -22,6 +24,8 @@ import java.util.*
 fun toLocalDateTime(date: Date): DateTime {
     return DateTime(date.time, DateTimeZone.forID(TIMEZONE))
 }
+
+internal const val MAX_PROXY_FAILURES = 3
 
 class Db(
     host: String = System.getenv("DB_HOST"),
@@ -40,7 +44,10 @@ class Db(
         )
 
         // create tables if they don't already exist
-        transaction { SchemaUtils.create(DbFlight, DbScrapeTask, DbWorkingProxy) }
+        transaction {
+            SchemaUtils.create(DbFlight, DbScrapeTask, DbWorkingProxy)
+            exec("ALTER TABLE working_proxies ADD COLUMN IF NOT EXISTS failures INT DEFAULT 0 NOT NULL")
+        }
     }
 
     fun persist(flight: Flight, pilotId: Long, takeoffId: Long?, gliderId: Long) {
@@ -146,21 +153,27 @@ class Db(
         }
     }
 
-    fun findWorkingProxies(): Set<String> {
+    /** With how many times each has failed since it last worked. */
+    fun findWorkingProxies(): Map<String, Int> {
         return transaction {
-            DbWorkingProxy.selectAll().map { it[DbWorkingProxy.url] }.toSet()
+            DbWorkingProxy.selectAll().associate { it[DbWorkingProxy.url] to it[DbWorkingProxy.failures] }
         }
     }
 
-    fun rememberProxy(url: String) {
+    fun proxyWorked(url: String) {
         transaction {
-            DbWorkingProxy.insertIgnore { it[DbWorkingProxy.url] = url }
+            DbWorkingProxy.upsert {
+                it[DbWorkingProxy.url] = url
+                it[failures] = 0
+            }
         }
     }
 
-    fun forgetProxy(url: String) {
+    /** Does nothing for a proxy that never worked. */
+    fun proxyFailed(url: String) {
         transaction {
-            DbWorkingProxy.deleteWhere { DbWorkingProxy.url eq url }
+            DbWorkingProxy.update({ DbWorkingProxy.url eq url }) { it[failures] = failures + 1 }
+            DbWorkingProxy.deleteWhere { failures greaterEq MAX_PROXY_FAILURES }
         }
     }
 

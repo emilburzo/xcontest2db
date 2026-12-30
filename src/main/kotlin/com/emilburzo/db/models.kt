@@ -44,9 +44,10 @@ object DbFlight : Table(name = "flights") {
     override val primaryKey = PrimaryKey(id)
 }
 
-/** The free proxies that worked the last time they were tried. */
+/** The free proxies that have worked, until they fail [MAX_PROXY_FAILURES] times in a row. */
 object DbWorkingProxy : Table(name = "working_proxies") {
     val url = varchar(name = "url", length = 100)
+    val failures = integer(name = "failures").default(0) // since it last worked
 
     override val primaryKey = PrimaryKey(url)
 }
